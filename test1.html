@@ -1,0 +1,519 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Task Submission & Review System</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <style>
+        @import url('https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap');
+        body {
+            font-family: 'Inter', sans-serif;
+            background-color: #f3f4f6;
+        }
+        .container-card {
+            background-color: white;
+            border-radius: 1rem;
+            box-shadow: 0 4px 6px -1px rgba(0, 0, 0, 0.1), 0 2px 4px -1px rgba(0, 0, 0, 0.06);
+        }
+    </style>
+</head>
+<body class="flex items-center justify-center min-h-screen p-4">
+
+<div id="app" class="w-full max-w-4xl container-card p-6 md:p-8">
+
+    <!-- Login/Email Input UI -->
+    <div id="login-section" class="flex flex-col items-center text-center">
+        <h1 class="text-3xl md:text-4xl font-bold text-gray-800 mb-4">Welcome</h1>
+        <p class="text-gray-600 mb-6">Please enter your email to proceed.</p>
+        <div class="w-full max-w-sm">
+            <input type="email" id="user-email" placeholder="you@example.com" class="w-full p-3 mb-4 rounded-lg border-2 border-gray-300 focus:outline-none focus:ring-2 focus:ring-indigo-500">
+            <!-- New password field for reviewers -->
+            <input type="password" id="user-password" placeholder="Password (for reviewers)" class="w-full p-3 mb-4 rounded-lg border-2 border-gray-300 focus:outline-none focus:ring-2 focus:ring-indigo-500">
+            <button id="submit-email" class="w-full p-3 rounded-lg bg-indigo-600 text-white font-semibold hover:bg-indigo-700 transition-colors">Enter</button>
+        </div>
+        <p class="text-sm text-gray-500 mt-4">For reviewers, use an email from the hardcoded list in the code. See instructions for details.</p>
+    </div>
+
+    <!-- Main Application UI (Hidden by default) -->
+    <div id="main-app-content" class="hidden">
+        <div class="flex items-center justify-between mb-6">
+            <h1 class="text-2xl md:text-3xl font-bold text-gray-800">Task Management</h1>
+            <button id="logout-button" class="px-4 py-2 rounded-lg bg-gray-200 text-gray-700 hover:bg-gray-300 transition-colors">Log Out</button>
+        </div>
+
+        <!-- Task Submission Form -->
+        <div id="submission-section" class="p-6 rounded-xl bg-gray-50 mb-6">
+            <h2 class="text-xl font-semibold mb-4 text-gray-700">Submit a New Task</h2>
+            <input type="text" id="task-title" placeholder="Task Title" class="w-full p-3 mb-4 rounded-lg border border-gray-300 focus:outline-none focus:ring-2 focus:ring-indigo-500">
+            <textarea id="task-description" rows="4" placeholder="Task Description" class="w-full p-3 mb-4 rounded-lg border border-gray-300 focus:outline-none focus:ring-2 focus:ring-indigo-500"></textarea>
+            
+            <!-- Drive Link Input -->
+            <div class="mb-4">
+                <label for="task-drive-link" class="block text-gray-700 font-semibold mb-2">Drive Link (Optional)</label>
+                <input type="text" id="task-drive-link" placeholder="Paste your Google Drive link here" class="w-full p-3 rounded-lg border border-gray-300 focus:outline-none focus:ring-2 focus:ring-indigo-500">
+            </div>
+
+            <!-- Gemini-powered feature -->
+            <button id="get-suggestions" class="w-full p-3 mb-4 rounded-lg bg-emerald-600 text-white font-semibold hover:bg-emerald-700 transition-colors">Get Suggestions ✨</button>
+            <div id="suggestions-area" class="mt-4 p-4 rounded-lg bg-emerald-50 hidden">
+                <h3 class="font-bold text-emerald-800 mb-2">Suggestions from Gemini:</h3>
+                <div id="suggestions-content" class="text-sm text-emerald-700"></div>
+            </div>
+
+            <button id="submit-task" class="w-full p-3 rounded-lg bg-indigo-600 text-white font-semibold hover:bg-indigo-700 transition-colors">Submit Task</button>
+        </div>
+
+        <!-- Reviewer/Submitter Dashboard -->
+        <div id="dashboard-section">
+            <!-- Content will be dynamically injected here -->
+        </div>
+
+        <!-- Feedback Modal (hidden by default) -->
+        <div id="feedback-modal" class="fixed inset-0 bg-gray-900 bg-opacity-75 flex items-center justify-center hidden p-4">
+            <div class="bg-white rounded-xl p-6 md:p-8 w-full max-w-md shadow-2xl">
+                <h2 class="text-2xl font-bold mb-4">Provide Feedback</h2>
+                <div id="feedback-task-info" class="mb-4"></div>
+                <div class="mb-4">
+                    <label class="block text-gray-700 font-semibold mb-2">Rating (1-5)</label>
+                    <input type="number" id="feedback-rating" min="1" max="5" class="w-full p-3 rounded-lg border border-gray-300 focus:outline-none focus:ring-2 focus:ring-indigo-500">
+                </div>
+                <div class="mb-6">
+                    <label class="block text-gray-700 font-semibold mb-2">Feedback</label>
+                    <textarea id="feedback-text" rows="4" class="w-full p-3 rounded-lg border border-gray-300 focus:outline-none focus:ring-2 focus:ring-indigo-500"></textarea>
+                </div>
+                <div class="flex justify-end space-x-4">
+                    <button id="cancel-feedback" class="px-4 py-2 rounded-lg bg-gray-200 text-gray-700 hover:bg-gray-300">Cancel</button>
+                    <button id="save-feedback" class="px-4 py-2 rounded-lg bg-indigo-600 text-white hover:bg-indigo-700">Save</button>
+                </div>
+            </div>
+        </div>
+    </div>
+    
+    <!-- Custom Modal for Alerts -->
+    <div id="custom-modal" class="fixed inset-0 bg-gray-900 bg-opacity-75 flex items-center justify-center hidden p-4 z-50">
+        <div class="bg-white rounded-xl p-6 md:p-8 w-full max-w-sm shadow-2xl text-center">
+            <p id="modal-message" class="text-gray-800 text-lg font-semibold mb-4"></p>
+            <button id="modal-ok" class="px-6 py-2 rounded-lg bg-indigo-600 text-white hover:bg-indigo-700">OK</button>
+        </div>
+    </div>
+</div>
+
+<script type="module">
+    // Firebase Imports
+    import { initializeApp } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-app.js";
+    import { getAuth, signInAnonymously, signInWithCustomToken, onAuthStateChanged } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-auth.js";
+    import { getFirestore, collection, onSnapshot, doc, addDoc, updateDoc, setLogLevel, getDoc } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-firestore.js";
+    
+    // Set Firestore log level for debugging
+    setLogLevel('debug');
+
+    // --- Global Variables and Constants ---
+    const appId = typeof __app_id !== 'undefined' ? __app_id : 'default-app-id';
+    const firebaseConfig = typeof __firebase_config !== 'undefined' ? JSON.parse(__firebase_config) : {};
+    const initialAuthToken = typeof __initial_auth_token !== 'undefined' ? __initial_auth_token : null;
+
+    // IMPORTANT: This is the URL for the Google Apps Script
+    const API_ENDPOINT = 'https://script.google.com/a/macros/univest.in/s/AKfycbw0HVFu3UP3D8c72sCbt6ON8cgOmhj9yC-CdcWCXa50ZZcORDzrV1nhEcS238-OmV2kig/exec'; 
+
+    // IMPORTANT: Hardcoded list of reviewer emails.
+    // Replace with the emails of your designated reviewers.
+    const REVIEWER_EMAILS = [
+      'anmol.gandhi@univest.in'
+    ];
+
+    // IMPORTANT: The hardcoded password for all reviewers. This is NOT secure.
+    // A proper solution would use Firebase Authentication.
+    const REVIEWER_PASSWORD = '12345678';
+
+    let app;
+    let auth;
+    let db;
+    let currentUser = null;
+    let isReviewer = false;
+    let currentTaskToReview = null;
+
+    // --- DOM Elements ---
+    const loginSection = document.getElementById('login-section');
+    const mainAppContent = document.getElementById('main-app-content');
+    const userEmailInput = document.getElementById('user-email');
+    const userPasswordInput = document.getElementById('user-password'); // New password input
+    const submitEmailBtn = document.getElementById('submit-email');
+    const logoutBtn = document.getElementById('logout-button');
+    const submissionSection = document.getElementById('submission-section');
+    const taskTitleInput = document.getElementById('task-title');
+    const taskDescriptionTextarea = document.getElementById('task-description');
+    const taskDriveLinkInput = document.getElementById('task-drive-link'); // New drive link input
+    const submitTaskBtn = document.getElementById('submit-task');
+    const getSuggestionsBtn = document.getElementById('get-suggestions');
+    const suggestionsArea = document.getElementById('suggestions-area');
+    const suggestionsContent = document.getElementById('suggestions-content');
+    const dashboardSection = document.getElementById('dashboard-section');
+    const feedbackModal = document.getElementById('feedback-modal');
+    const feedbackTaskInfo = document.getElementById('feedback-task-info');
+    const feedbackRatingInput = document.getElementById('feedback-rating');
+    const feedbackTextarea = document.getElementById('feedback-text');
+    const cancelFeedbackBtn = document.getElementById('cancel-feedback');
+    const saveFeedbackBtn = document.getElementById('save-feedback');
+    const customModal = document.getElementById('custom-modal');
+    const modalMessage = document.getElementById('modal-message');
+    const modalOkBtn = document.getElementById('modal-ok');
+
+    // --- Utility Functions ---
+
+    /**
+     * Shows a custom modal with a message.
+     * @param {string} message The message to display.
+     */
+    const showModal = (message) => {
+        modalMessage.textContent = message;
+        customModal.classList.remove('hidden');
+    };
+
+    const hideModal = () => {
+        customModal.classList.add('hidden');
+    };
+
+    /**
+     * Shows a custom modal with a message.
+     * @param {string} message The message to display.
+     */
+     const showLoading = (buttonId) => {
+        const button = document.getElementById(buttonId);
+        button.disabled = true;
+        button.textContent = 'Loading...';
+        button.classList.add('opacity-50', 'cursor-not-allowed');
+    };
+    
+    /**
+     * Hides the loading state for a button.
+     * @param {string} buttonId The ID of the button.
+     * @param {string} originalText The original text of the button.
+     */
+    const hideLoading = (buttonId, originalText) => {
+        const button = document.getElementById(buttonId);
+        button.disabled = false;
+        button.textContent = originalText;
+        button.classList.remove('opacity-50', 'cursor-not-allowed');
+    };
+    
+    /**
+     * Fetches task improvement suggestions from the Gemini API.
+     * @param {string} title The task title.
+     * @param {string} description The task description.
+     * @returns {Promise<string>} The generated suggestions as a string.
+     */
+    async function getTaskSuggestions(title, description) {
+        const prompt = `Act as a senior project manager and mentor. I have a task with the following title and description. Please provide 3-5 specific and actionable suggestions on how to approach, improve, or break down this task.
+    
+        Task Title: "${title}"
+        Task Description: "${description}"
+        
+        Your response should be a bulleted list of suggestions.`;
+
+        const payload = {
+            contents: [{ parts: [{ text: prompt }] }],
+            systemInstruction: {
+                parts: [{ text: "You are a world-class project manager and mentor. Provide concise, actionable advice." }]
+            },
+            tools: [{ "google_search": {} }],
+        };
+
+        const apiKey = "";
+        const apiUrl = `https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash-preview-05-20:generateContent?key=${apiKey}`;
+
+        try {
+            const response = await fetch(apiUrl, {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify(payload)
+            });
+            
+            const result = await response.json();
+            const text = result?.candidates?.[0]?.content?.parts?.[0]?.text;
+            return text || "No suggestions were generated. Please try again with a more detailed description.";
+        } catch (error) {
+            console.error("Gemini API error:", error);
+            return "Failed to get suggestions. Please check your network and try again.";
+        }
+    }
+
+
+    /**
+     * Renders the dashboard for all users.
+     * This single function now handles both reviewer and submitter views.
+     * @param {Array} tasks The list of all tasks from Firestore.
+     */
+    const renderDashboard = (tasks) => {
+        let html = '<h2 class="text-xl font-semibold mb-4 text-gray-700">All Submissions</h2>';
+        if (tasks.length === 0) {
+            html += '<p class="text-gray-500">No tasks have been submitted yet.</p>';
+        } else {
+            tasks.forEach(task => {
+                const statusColor = task.status === 'reviewed' ? 'bg-green-100 text-green-800' : 'bg-yellow-100 text-yellow-800';
+                let reviewButtonHtml = '';
+                // Conditionally add the review button for reviewers
+                if (isReviewer) {
+                    const buttonText = task.status === 'reviewed' ? 'Edit Review' : 'Review';
+                    reviewButtonHtml = `<button class="px-4 py-2 rounded-lg bg-indigo-600 text-white hover:bg-indigo-700 text-sm review-task-btn" data-id="${task.id}">${buttonText}</button>`;
+                }
+
+                html += `
+                    <div class="container-card p-4 mb-4">
+                        <div class="flex items-center justify-between mb-2">
+                            <h3 class="text-lg font-bold">${task.title}</h3>
+                            <span class="px-2 py-1 rounded-full text-xs font-medium ${statusColor}">${task.status}</span>
+                        </div>
+                        <p class="text-sm text-gray-600 mb-2">${task.description}</p>
+                        <p class="text-sm text-gray-500">Submitted by: ${task.submitterEmail}</p>
+                        ${task.driveLink ? `<a href="${task.driveLink}" target="_blank" class="text-sm text-blue-600 hover:underline">View Document</a>` : ''}
+                        <div class="flex justify-end mt-4">
+                            ${reviewButtonHtml}
+                        </div>
+                        ${task.status === 'reviewed' ? `
+                            <div class="mt-4 p-3 rounded-lg bg-blue-50">
+                                <h4 class="font-semibold text-blue-800">Feedback:</h4>
+                                <p class="text-sm text-blue-700 mt-1">${task.feedback || 'No feedback provided.'}</p>
+                                <p class="text-sm text-blue-700 font-medium mt-1">Rating: ${task.rating || 'N/A'}/5</p>
+                            </div>
+                        ` : ''}
+                    </div>
+                `;
+            });
+        }
+        dashboardSection.innerHTML = html;
+        submissionSection.classList.remove('hidden');
+    };
+
+    /**
+     * Handles the display of the dashboard based on the logged-in user.
+     * @param {Array} tasks The list of all tasks from Firestore.
+     */
+    const updateDashboard = (tasks) => {
+        if (!currentUser) return;
+        renderDashboard(tasks);
+        // Only add listeners if a reviewer is logged in
+        if (isReviewer) {
+            addReviewButtonListeners();
+        }
+    };
+
+    /**
+     * Attaches click listeners to all 'Review' buttons.
+     */
+    const addReviewButtonListeners = () => {
+        document.querySelectorAll('.review-task-btn').forEach(button => {
+            button.addEventListener('click', async (e) => {
+                const taskId = e.target.dataset.id;
+                await openFeedbackModal(taskId);
+            });
+        });
+    };
+
+    /**
+     * Opens the feedback modal and populates it with task info.
+     * @param {string} taskId The ID of the task to review.
+     */
+    const openFeedbackModal = async (taskId) => {
+        try {
+            // Fetch the task details from Firestore to populate the modal
+            const taskRef = doc(db, 'artifacts', appId, 'public', 'data', 'submissions', taskId);
+            const taskSnap = await getDoc(taskRef);
+            if (!taskSnap.exists()) {
+                showModal('Task not found.');
+                return;
+            }
+            const task = taskSnap.data();
+
+            currentTaskToReview = { id: taskId, ...task };
+            feedbackTaskInfo.innerHTML = `
+                <p class="font-bold">Task: ${task.title}</p>
+                <p class="text-sm text-gray-500">Submitted by: ${task.submitterEmail}</p>
+            `;
+            feedbackRatingInput.value = task.rating || '';
+            feedbackTextarea.value = task.feedback || '';
+            feedbackModal.classList.remove('hidden');
+
+        } catch (error) {
+            console.error('Error opening feedback modal:', error);
+            showModal('Failed to load task details.');
+        }
+    };
+
+    // --- Event Handlers ---
+
+    // Initial email submission for login
+    submitEmailBtn.addEventListener('click', () => {
+        const email = userEmailInput.value.trim();
+        const password = userPasswordInput.value.trim();
+        if (!email) {
+            showModal('Please enter a valid email address.');
+            return;
+        }
+
+        // Check if the user is a reviewer and if the password is correct
+        if (REVIEWER_EMAILS.includes(email)) {
+            if (password === REVIEWER_PASSWORD) {
+                isReviewer = true;
+                currentUser.email = email;
+                loginSection.classList.add('hidden');
+                mainAppContent.classList.remove('hidden');
+            } else {
+                showModal('Incorrect password for reviewer email.');
+                return;
+            }
+        } else {
+            // For non-reviewers, no password is required.
+            isReviewer = false;
+            currentUser.email = email;
+            loginSection.classList.add('hidden');
+            mainAppContent.classList.remove('hidden');
+        }
+    });
+    
+    // Handle Get Suggestions button click
+    getSuggestionsBtn.addEventListener('click', async () => {
+        const title = taskTitleInput.value.trim();
+        const description = taskDescriptionTextarea.value.trim();
+
+        if (!title || !description) {
+            showModal('Please enter a task title and description to get suggestions.');
+            return;
+        }
+
+        showLoading('get-suggestions');
+        suggestionsArea.classList.remove('hidden');
+        suggestionsContent.textContent = 'Generating suggestions...';
+
+        const suggestions = await getTaskSuggestions(title, description);
+        
+        hideLoading('get-suggestions', 'Get Suggestions ✨');
+        suggestionsContent.innerHTML = suggestions;
+    });
+
+    // Handle task submission
+    submitTaskBtn.addEventListener('click', async () => {
+        const title = taskTitleInput.value.trim();
+        const description = taskDescriptionTextarea.value.trim();
+        const driveLink = taskDriveLinkInput.value.trim();
+        
+        if (!title || !description) {
+            showModal('Please fill in both the title and description.');
+            return;
+        }
+
+        try {
+            showLoading('submit-task');
+            
+            await addDoc(collection(db, 'artifacts', appId, 'public', 'data', 'submissions'), {
+                title: title,
+                description: description,
+                submitterId: currentUser.uid,
+                submitterEmail: currentUser.email,
+                status: 'pending',
+                createdAt: new Date(),
+                rating: null,
+                feedback: null,
+                driveLink: driveLink // Add the drive link to the document
+            });
+            showModal('Task submitted successfully!');
+            taskTitleInput.value = '';
+            taskDescriptionTextarea.value = '';
+            taskDriveLinkInput.value = '';
+            suggestionsArea.classList.add('hidden');
+        } catch (e) {
+            console.error("Error adding document: ", e);
+            showModal('Error submitting task. Please try again.');
+        } finally {
+            hideLoading('submit-task', 'Submit Task');
+        }
+    });
+    
+    // Handle feedback saving
+    saveFeedbackBtn.addEventListener('click', async () => {
+        if (!currentTaskToReview) return;
+
+        const rating = parseInt(feedbackRatingInput.value, 10);
+        const feedback = feedbackTextarea.value.trim();
+
+        if (isNaN(rating) || rating < 1 || rating > 5) {
+            showModal('Please provide a rating between 1 and 5.');
+            return;
+        }
+        if (!feedback) {
+            showModal('Please provide some feedback.');
+            return;
+        }
+
+        try {
+            await updateDoc(doc(db, 'artifacts', appId, 'public', 'data', 'submissions', currentTaskToReview.id), {
+                rating: rating,
+                feedback: feedback,
+                status: 'reviewed',
+                reviewedAt: new Date()
+            });
+            feedbackModal.classList.add('hidden');
+            showModal('Feedback saved successfully!');
+            currentTaskToReview = null;
+        } catch (e) {
+            console.error('Error updating document: ', e);
+            showModal('Error saving feedback. Please try again.');
+        }
+    });
+
+    // Close feedback modal
+    cancelFeedbackBtn.addEventListener('click', () => {
+        feedbackModal.classList.add('hidden');
+        currentTaskToReview = null;
+    });
+    
+    // Close custom modal
+    modalOkBtn.addEventListener('click', hideModal);
+
+    // Logout
+    logoutBtn.addEventListener('click', () => {
+        location.reload(); // Simple reload to reset the app state
+    });
+
+    // --- Firebase Initialization and Auth State Listener ---
+
+    // Initialize Firebase
+    try {
+        app = initializeApp(firebaseConfig);
+        db = getFirestore(app);
+        auth = getAuth(app);
+
+        // Listen for auth state changes
+        onAuthStateChanged(auth, async (user) => {
+            if (user) {
+                currentUser = user;
+                // Sign-in successful, now show login section to get email.
+                // This is a workaround for the anonymous user flow.
+                loginSection.classList.remove('hidden');
+
+                // Set up real-time listener for submissions
+                onSnapshot(collection(db, 'artifacts', appId, 'public', 'data', 'submissions'), (snapshot) => {
+                    const tasks = [];
+                    snapshot.forEach((doc) => {
+                        tasks.push({ id: doc.id, ...doc.data() });
+                    });
+                    updateDashboard(tasks);
+                });
+
+            } else {
+                // User is signed out or first time user, sign in anonymously
+                if (initialAuthToken) {
+                    await signInWithCustomToken(auth, initialAuthToken);
+                } else {
+                    await signInAnonymously(auth);
+                }
+            }
+        });
+    } catch (e) {
+        console.error('Error during Firebase initialization or auth:', e);
+        showModal('Failed to initialize the app. Please check the console for details.');
+    }
+</script>
+
+</body>
+</html>
